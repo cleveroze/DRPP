@@ -2,6 +2,7 @@
 
 const { app, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
 const { Store } = require("./store.cjs");
 const { DiscordRPC } = require("./rpc.cjs");
 const { buildActivity, isUrl } = require("./activity.cjs");
@@ -31,8 +32,28 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => showWindow());
 }
 
-function iconPath(name) {
-  return path.join(ASSETS, name);
+function readAsset(name) {
+  const candidates = [
+    path.join(ASSETS, name),
+    path.join(ROOT, "public", name),
+    path.join(ROOT, "build", name),
+  ];
+  for (const file of candidates) {
+    try {
+      return fs.readFileSync(file);
+    } catch {
+      /* try the next location */
+    }
+  }
+  return null;
+}
+
+/** Reads through Node's fs so icons keep working when packed into app.asar. */
+function loadIcon(name) {
+  const buffer = readAsset(name);
+  if (!buffer) return nativeImage.createEmpty();
+  const image = nativeImage.createFromBuffer(buffer);
+  return image.isEmpty() ? nativeImage.createEmpty() : image;
 }
 
 function createWindow() {
@@ -45,7 +66,7 @@ function createWindow() {
     frame: false,
     roundedCorners: true,
     backgroundColor: "#00000000",
-    icon: iconPath("icon.ico"),
+    icon: loadIcon("icon.png"),
     title: "DRPP",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -165,8 +186,9 @@ function scheduleApply(force = false) {
 }
 
 function setupTray() {
-  const image = nativeImage.createFromPath(iconPath("tray.png"));
-  tray = new Tray(image.isEmpty() ? nativeImage.createFromPath(iconPath("icon.png")) : image);
+  const image = loadIcon("tray.png");
+  const fallback = image.isEmpty() ? loadIcon("icon.png") : image;
+  tray = new Tray(fallback);
   tray.setToolTip("DRPP — Discord Presence Pro");
   refreshTrayMenu();
   tray.on("click", () => showWindow());
