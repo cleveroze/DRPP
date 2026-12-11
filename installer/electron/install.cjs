@@ -1,9 +1,19 @@
 "use strict";
 
 const path = require("node:path");
-const fs = require("node:fs");
+const nodeFs = require("node:fs");
 const { execFile, spawn } = require("node:child_process");
 const AdmZip = require("adm-zip");
+
+// Electron patches fs so that any path ending in ".asar" is treated as an
+// archive. Extracting resources/app.asar through it fails with
+// "Invalid package". original-fs bypasses the asar layer entirely.
+let fs = nodeFs;
+try {
+  fs = require("original-fs");
+} catch {
+  fs = nodeFs;
+}
 
 const APP_VERSION = "1.0.0";
 const PUBLISHER = "cleveroze";
@@ -97,6 +107,11 @@ async function installApp(options, context) {
   await new Promise((resolve) => setTimeout(resolve, 180));
 
   progress("Распаковка файлов…", 8);
+  try {
+    fs.rmSync(path.join(target, "resources", "app.asar"), { force: true });
+  } catch {
+    /* the app may be running — extraction will report it below */
+  }
   const zip = new AdmZip(appZip);
   const entries = zip.getEntries();
   let written = 0;
@@ -118,6 +133,11 @@ async function installApp(options, context) {
 
   const exe = path.join(target, "DRPP.exe");
   if (!fs.existsSync(exe)) throw new Error("Распаковка неполная: не найден DRPP.exe");
+
+  const asar = path.join(target, "resources", "app.asar");
+  if (!fs.existsSync(asar) || fs.statSync(asar).size < 1_000_000) {
+    throw new Error("Файлы распаковались не полностью. Закрой DRPP (если запущен) и попробуй снова.");
+  }
 
   progress("Установка деинсталлятора…", 79);
   const uninstallPs = path.join(target, "uninstall.ps1");
