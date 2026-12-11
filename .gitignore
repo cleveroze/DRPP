@@ -17,3 +17,4 @@ installer/build/app.zip
 /dom-*.html
 /dbg-out.html
 /cdp-*.png
+/ui-*.png

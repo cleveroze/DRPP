@@ -1,0 +1,49 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Build renderer
+        run: npm run build
+
+      - name: Package app
+        run: npx electron-builder --win dir
+
+      - name: Pack app.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/build | Out-Null
+          tar -a -c -f installer/build/app.zip -C release/win-unpacked .
+
+      - name: Install installer dependencies
+        working-directory: installer
+        run: npm ci
+
+      - name: Build DRPP-Setup.exe
+        working-directory: installer
+        run: npx electron-builder --win portable
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DRPP-Setup
+          path: |
+            installer/release/DRPP-Setup.exe
+            release/win-unpacked/**
