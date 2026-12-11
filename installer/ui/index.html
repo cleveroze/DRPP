@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <title>DRPP Setup</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="frame">
+      <div class="dragbar">
+        <button class="x" id="closeX" title="Закрыть">✕</button>
+      </div>
+
+      <!-- WELCOME -->
+      <section class="step active" id="step-welcome">
+        <div class="hero">
+          <div class="halo"></div>
+          <img class="logo" src="./assets/logo.png" alt="DRPP" />
+          <h1>DRPP</h1>
+          <p class="sub" data-i18n="subtitle">Discord Presence Pro</p>
+          <div class="badge">v<span id="version">1.0.0</span> · <span id="sizeLabel">~0</span> <span data-i18n="mb">МБ</span></div>
+          <div class="lang">
+            <button data-lang="ru" class="active">RU</button>
+            <button data-lang="en">EN</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" data-i18n="setupTitle">Установка</div>
+
+          <label class="field-label" data-i18n="installPath">Папка установки</label>
+          <div class="pathrow">
+            <input id="path" spellcheck="false" />
+            <button class="ghost" id="browse" data-i18n="browse">Обзор…</button>
+          </div>
+
+          <label class="check"><input type="checkbox" id="desktop" checked /><span data-i18n="desktopShortcut">Ярлык на рабочем столе</span></label>
+          <label class="check"><input type="checkbox" id="startmenu" checked /><span data-i18n="startMenu">Добавить в меню «Пуск»</span></label>
+          <label class="check"><input type="checkbox" id="autostart" /><span data-i18n="autostart">Запускать DRPP вместе с Windows</span></label>
+
+          <button class="primary" id="install" data-i18n="install">Установить</button>
+
+          <p class="fine" data-i18n="fine">
+            Устанавливается в профиль пользователя, права администратора не нужны.
+          </p>
+          <p class="upgrade hidden" id="upgradeNote" data-i18n="upgrade">
+            Найдена предыдущая версия — файлы будут обновлены.
+          </p>
+
+          <ul class="perks">
+            <li data-i18n="perk1">Прямой Discord RPC — без ботов и токенов</li>
+            <li data-i18n="perk2">Пресеты, импорт и экспорт JSON</li>
+            <li data-i18n="perk3">Три темы, трей и автозапуск</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- PROGRESS -->
+      <section class="step" id="step-progress">
+        <div class="progress-head">
+          <img class="mini-logo" src="./assets/logo.png" alt="" />
+          <div>
+            <h2 data-i18n="installing">Устанавливаем DRPP</h2>
+            <p id="stage" data-i18n="preparing">Подготовка…</p>
+          </div>
+          <div class="percent" id="percent">0%</div>
+        </div>
+
+        <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+
+        <div class="log" id="log"></div>
+      </section>
+
+      <!-- DONE -->
+      <section class="step" id="step-done">
+        <div class="done-mark">
+          <svg viewBox="0 0 52 52" width="52" height="52">
+            <circle cx="26" cy="26" r="24" fill="none" stroke="rgba(255,158,199,.35)" stroke-width="2" />
+            <path d="M15 27l7 7 15-16" fill="none" stroke="#ff9ec7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <h2 data-i18n="doneTitle">Готово!</h2>
+        <p class="done-sub" data-i18n="doneSub">DRPP установлен и готов менять твой статус в Discord.</p>
+        <p class="done-path" id="donePath"></p>
+
+        <label class="check center"><input type="checkbox" id="runNow" checked /><span data-i18n="runNow">Запустить DRPP сейчас</span></label>
+
+        <div class="done-actions">
+          <button class="ghost" id="openFolder" data-i18n="openFolder">Открыть папку</button>
+          <button class="primary" id="finish" data-i18n="finish">Завершить</button>
+        </div>
+      </section>
+
+      <!-- ERROR -->
+      <section class="step" id="step-error">
+        <div class="error-mark">!</div>
+        <h2 data-i18n="errorTitle">Не получилось</h2>
+        <p id="errorText"></p>
+        <div class="done-actions">
+          <button class="ghost" id="back" data-i18n="back">Назад</button>
+          <button class="primary" id="retry" data-i18n="retry">Повторить</button>
+        </div>
+      </section>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>

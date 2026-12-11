@@ -1,0 +1,58 @@
+{
+  "name": "drpp-setup",
+  "productName": "DRPP Setup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DRPP installer",
+  "author": {
+    "name": "cleveroze",
+    "url": "https://github.com/cleveroze"
+  },
+  "main": "electron/main.cjs",
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "electron": "^38.1.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.cleveroze.drpp.setup",
+    "productName": "DRPP Setup",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "ui/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/app.zip",
+        "to": "app.zip"
+      },
+      {
+        "from": "build/uninstall.ps1",
+        "to": "uninstall.ps1"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "DRPP-Setup.exe",
+      "requestExecutionLevel": "user",
+      "unpackDirName": "DRPPSetup"
+    }
+  }
+}
