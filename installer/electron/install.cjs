@@ -15,7 +15,7 @@ try {
   fs = nodeFs;
 }
 
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const PUBLISHER = "cleveroze";
 const UNINSTALL_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DRPP";
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -90,6 +90,38 @@ function isInstalled() {
   });
 }
 
+/** Closes a running DRPP before overwriting its files. */
+function stopRunningApp() {
+  return new Promise((resolve) => {
+    execFile("taskkill.exe", ["/F", "/IM", "DRPP.exe", "/T"], { windowsHide: true }, () => {
+      setTimeout(resolve, 500);
+    });
+  });
+}
+
+function friendlyWriteError(error) {
+  const code = error && error.code;
+  if (code === "EBUSY" || code === "EPERM" || code === "EACCES") {
+    return new Error(
+      "Файлы заняты: похоже, DRPP ещё запущен или их сканирует антивирус. Закрой DRPP и нажми «Повторить»."
+    );
+  }
+  return error;
+}
+
+async function writeFileWithRetry(destination, data, attempts = 6) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      fs.writeFileSync(destination, data);
+      return;
+    } catch (error) {
+      const retryable = ["EBUSY", "EPERM", "EACCES"].includes(error.code);
+      if (!retryable || attempt === attempts - 1) throw friendlyWriteError(error);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+  }
+}
+
 async function installApp(options, context) {
   const progress = context?.progress || (() => {});
   const appZip = context?.appZip;
@@ -97,20 +129,23 @@ async function installApp(options, context) {
   const target = path.resolve(options.path || defaultInstallPath());
   const dryRun = Boolean(options.dryRun);
 
-  if (!target || target === path.parse(target).root) throw new Error("Р’С‹Р±РµСЂРё РїР°РїРєСѓ РґР»СЏ СѓСЃС‚Р°РЅРѕРІРєРё");
-  if (!appZip || !fs.existsSync(appZip)) throw new Error("РќРµ РЅР°Р№РґРµРЅ app.zip СЂСЏРґРѕРј СЃ СѓСЃС‚Р°РЅРѕРІС‰РёРєРѕРј");
+  if (!target || target === path.parse(target).root) throw new Error("Выбери папку для установки");
+  if (!appZip || !fs.existsSync(appZip)) throw new Error("Не найден app.zip рядом с установщиком");
   if (!isWritable(target)) {
-    throw new Error("РќРµС‚ РїСЂР°РІ РЅР° Р·Р°РїРёСЃСЊ РІ СЌС‚Сѓ РїР°РїРєСѓ. Р’С‹Р±РµСЂРё РґСЂСѓРіСѓСЋ РїР°РїРєСѓ РёР»Рё Р·Р°РїСѓСЃС‚Рё СѓСЃС‚Р°РЅРѕРІС‰РёРє РѕС‚ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР°.");
+    throw new Error("Нет прав на запись в эту папку. Выбери другую папку или запусти установщик от администратора.");
   }
 
-  progress("РџСЂРѕРІРµСЂРєР° РїР°РїРєРё СѓСЃС‚Р°РЅРѕРІРєРёвЂ¦", 4);
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  progress("Закрываем запущенный DRPP…", 3);
+  await stopRunningApp();
 
-  progress("Р Р°СЃРїР°РєРѕРІРєР° С„Р°Р№Р»РѕРІвЂ¦", 8);
+  progress("Проверка папки установки…", 5);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+
+  progress("Распаковка файлов…", 8);
   try {
     fs.rmSync(path.join(target, "resources", "app.asar"), { force: true });
   } catch {
-    /* the app may be running вЂ” extraction will report it below */
+    /* the app may still be running — extraction will report it below */
   }
   const zip = new AdmZip(appZip);
   const entries = zip.getEntries();
@@ -123,7 +158,7 @@ async function installApp(options, context) {
       fs.mkdirSync(destination, { recursive: true });
     } else {
       fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.writeFileSync(destination, entry.getData());
+      await writeFileWithRetry(destination, entry.getData());
     }
     written += 1;
     if (written % 60 === 0 || written === entries.length) {
@@ -132,29 +167,30 @@ async function installApp(options, context) {
   }
 
   const exe = path.join(target, "DRPP.exe");
-  if (!fs.existsSync(exe)) throw new Error("Р Р°СЃРїР°РєРѕРІРєР° РЅРµРїРѕР»РЅР°СЏ: РЅРµ РЅР°Р№РґРµРЅ DRPP.exe");
+  if (!fs.existsSync(exe)) throw new Error("Распаковка неполная: не найден DRPP.exe");
 
   const asar = path.join(target, "resources", "app.asar");
   if (!fs.existsSync(asar) || fs.statSync(asar).size < 1_000_000) {
-    throw new Error("Р¤Р°Р№Р»С‹ СЂР°СЃРїР°РєРѕРІР°Р»РёСЃСЊ РЅРµ РїРѕР»РЅРѕСЃС‚СЊСЋ. Р—Р°РєСЂРѕР№ DRPP (РµСЃР»Рё Р·Р°РїСѓС‰РµРЅ) Рё РїРѕРїСЂРѕР±СѓР№ СЃРЅРѕРІР°.");
+    throw new Error("Файлы распаковались не полностью. Закрой DRPP и антивирусную проверку, затем повтори.");
   }
 
-  progress("РЈСЃС‚Р°РЅРѕРІРєР° РґРµРёРЅСЃС‚Р°Р»Р»СЏС‚РѕСЂР°вЂ¦", 79);
+  progress("Установка деинсталлятора…", 79);
   const uninstallPs = path.join(target, "uninstall.ps1");
   if (uninstallSource && fs.existsSync(uninstallSource)) {
     fs.copyFileSync(uninstallSource, uninstallPs);
   }
 
   if (options.startMenuShortcut !== false) {
-    progress("Р”РѕР±Р°РІР»РµРЅРёРµ РІ РјРµРЅСЋ РџСѓСЃРєвЂ¦", 85);
+    progress("Добавление в меню Пуск…", 85);
     if (!dryRun) {
-      await createShortcut(path.join(process.env.APPDATA || "", "Microsoft", "Windows", "Start Menu", "Programs", "DRPP.lnk"), exe, `${exe},0`, "DRPP вЂ” Discord Presence Pro");
+      const startMenu = path.join(process.env.APPDATA || "", "Microsoft", "Windows", "Start Menu", "Programs");
+      await createShortcut(path.join(startMenu, "DRPP.lnk"), exe, `${exe},0`, "DRPP — Discord Presence Pro");
       if (fs.existsSync(uninstallPs)) {
         await createShortcut(
-          path.join(process.env.APPDATA || "", "Microsoft", "Windows", "Start Menu", "Programs", "РЈРґР°Р»РёС‚СЊ DRPP.lnk"),
+          path.join(startMenu, "Удалить DRPP.lnk"),
           "powershell.exe",
           "",
-          "РЈРґР°Р»РёС‚СЊ DRPP",
+          "Удалить DRPP",
           `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${uninstallPs}"`
         );
       }
@@ -162,21 +198,21 @@ async function installApp(options, context) {
   }
 
   if (options.desktopShortcut !== false) {
-    progress("РЎРѕР·РґР°РЅРёРµ СЏСЂР»С‹РєР° РЅР° СЂР°Р±РѕС‡РµРј СЃС‚РѕР»РµвЂ¦", 89);
+    progress("Создание ярлыка на рабочем столе…", 89);
     if (!dryRun) {
       await createShortcut(
         path.join(process.env.USERPROFILE || "", "Desktop", "DRPP.lnk"),
         exe,
         `${exe},0`,
-        "DRPP вЂ” Discord Presence Pro"
+        "DRPP — Discord Presence Pro"
       );
     }
   }
 
-  progress("Р РµРіРёСЃС‚СЂР°С†РёСЏ РІ В«РџСЂРёР»РѕР¶РµРЅРёСЏС… Рё РІРѕР·РјРѕР¶РЅРѕСЃС‚СЏС…В»вЂ¦", 93);
+  progress("Регистрация в «Приложениях и возможностях»…", 93);
   const sizeKb = Math.round(entries.reduce((sum, entry) => sum + (entry.header.size || 0), 0) / 1024);
   if (!dryRun) {
-    await runReg(["add", UNINSTALL_KEY, "/v", "DisplayName", "/t", "REG_SZ", "/d", "DRPP вЂ” Discord Presence Pro", "/f"]);
+    await runReg(["add", UNINSTALL_KEY, "/v", "DisplayName", "/t", "REG_SZ", "/d", "DRPP — Discord Presence Pro", "/f"]);
     await runReg(["add", UNINSTALL_KEY, "/v", "DisplayVersion", "/t", "REG_SZ", "/d", APP_VERSION, "/f"]);
     await runReg(["add", UNINSTALL_KEY, "/v", "Publisher", "/t", "REG_SZ", "/d", PUBLISHER, "/f"]);
     await runReg(["add", UNINSTALL_KEY, "/v", "InstallLocation", "/t", "REG_SZ", "/d", target, "/f"]);
@@ -203,7 +239,7 @@ async function installApp(options, context) {
     }
   }
 
-  progress("Р“РѕС‚РѕРІРѕ", 100);
+  progress("Готово", 100);
   return { ok: true, path: target };
 }
 
