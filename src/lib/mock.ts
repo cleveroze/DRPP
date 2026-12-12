@@ -23,14 +23,24 @@ const preset: Preset = {
   },
 };
 
+const params = new URLSearchParams(location.search);
+
 const state: AppState = {
   presets: [preset, { ...preset, id: "mock-2", name: "Работа", details: "Пишу код", state: "focus mode" }],
   activeId: "mock-1",
   settings: {
-    theme: ((new URLSearchParams(location.search).get("theme") as Theme) || "obsidian") as Theme,
+    theme: ((params.get("theme") as Theme) || "obsidian") as Theme,
+    style: (params.get("style") as AppState["settings"]["style"]) || "liquid",
+    accent: params.get("accent") || "pink",
+    density: params.get("density") === "compact" ? "compact" : "comfortable",
+    reduceMotion: false,
     rpcEnabled: true,
     autostart: false,
     minimizeToTray: true,
+    startMinimized: false,
+    alwaysOnTop: false,
+    autoReconnect: true,
+    updateInterval: 15,
     botToken: "",
     hasOnboarded: true,
   },
@@ -43,7 +53,7 @@ export function createMockApi(): DrppApi {
   return {
     bootstrap: async () => ({
       state: JSON.parse(JSON.stringify(state)) as AppState,
-      version: "1.0.0",
+      version: "1.1.0",
       sessionStart: Math.floor(Date.now() / 1000) - 3725,
       status: { state: "connected" } as RpcStatus,
     }),

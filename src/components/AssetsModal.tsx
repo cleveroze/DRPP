@@ -44,7 +44,17 @@ export function AssetsModal({
     onToken(rawToken.trim());
     setShowToken(false);
     setAssets(result.assets || []);
-    if (!result.assets?.length) setError("В приложении пока нет загруженных Art Assets");
+    if (!result.assets?.length) {
+      if (result.ownerId && appId && result.ownerId !== appId) {
+        setError(
+          `Токен принадлежит приложению ${result.ownerId}, а в DRPP указан ${appId}. Скопируй токен того же приложения.`
+        );
+      } else {
+        setError(
+          "Discord вернул пустой список. Проверь, что ассеты сохранены (Save Changes) и что это то же приложение, что Application ID в DRPP."
+        );
+      }
+    }
   };
 
   useEffect(() => {

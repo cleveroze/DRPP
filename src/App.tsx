@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import type { AppState, Preset, RpcStatus, Theme, Vars } from "./lib/types";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import type { AppState, Preset, RpcStatus, Vars } from "./lib/types";
 import { blankPreset, normalizePreset } from "./lib/presets";
+import { applyAccent } from "./lib/accents";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import { PresenceForm } from "./components/PresenceForm";
@@ -9,6 +10,7 @@ import { Preview } from "./components/Preview";
 import { ToastHost, type ToastItem } from "./components/Toasts";
 import { HelpModal } from "./components/HelpModal";
 import { AssetsModal } from "./components/AssetsModal";
+import { Settings } from "./components/Settings";
 
 const emptyVars: Vars = { time: "--:--", cpu: "0%", ram: "0%", active_window: "—" };
 
@@ -25,6 +27,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [view, setView] = useState<"presence" | "settings">("presence");
   const statusRef = useRef<RpcStatus["state"]>("off");
 
   const toast = useCallback((text: string, kind: ToastItem["kind"] = "info") => {
@@ -69,6 +72,16 @@ export default function App() {
       offState();
     };
   }, [toast]);
+
+  useEffect(() => {
+    if (!state) return;
+    const settings = state.settings;
+    document.body.dataset.theme = settings.theme;
+    document.body.dataset.style = settings.style;
+    document.body.dataset.density = settings.density;
+    document.body.dataset.motion = settings.reduceMotion ? "off" : "on";
+    applyAccent(settings.accent);
+  }, [state?.settings]);
 
   useEffect(() => {
     if (!state || !ready) return;
@@ -147,11 +160,16 @@ export default function App() {
     });
   };
 
-  const changeTheme = (theme: Theme) => {
+  const changeSetting = (patch: Partial<AppState["settings"]>) => {
     if (!state) return;
-    document.body.dataset.theme = theme;
-    setState({ ...state, settings: { ...state.settings, theme } });
-    window.drpp.setTheme(theme);
+    const next = { ...state.settings, ...patch };
+    setState({ ...state, settings: next });
+    if (patch.theme !== undefined) window.drpp.setTheme(patch.theme);
+    if (patch.autostart !== undefined) {
+      window.drpp.setAutostart(patch.autostart).then((actual) => {
+        toast(actual ? "Автозапуск включён" : "Автозапуск выключен", "info");
+      });
+    }
   };
 
   const toggleEnabled = (next: boolean) => {
@@ -159,17 +177,6 @@ export default function App() {
     setState({ ...state, settings: { ...state.settings, rpcEnabled: next } });
     window.drpp.setEnabled(next);
     toast(next ? "Rich Presence включён" : "Rich Presence выключен", next ? "success" : "info");
-  };
-
-  const changeSetting = (patch: Partial<AppState["settings"]>) => {
-    if (!state) return;
-    const next = { ...state.settings, ...patch };
-    setState({ ...state, settings: next });
-    if (patch.autostart !== undefined) {
-      window.drpp.setAutostart(patch.autostart).then((actual) => {
-        toast(actual ? "Автозапуск включён" : "Автозапуск выключен", "info");
-      });
-    }
   };
 
   const lookupApp = async () => {
@@ -253,13 +260,13 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <MotionConfig reducedMotion={state.settings.reduceMotion ? "always" : "never"}>
+      <div className="app">
       <TitleBar
-        theme={state.settings.theme}
-        onTheme={changeTheme}
         status={status}
         onMinimize={() => window.drpp.minimize()}
         onClose={() => window.drpp.close()}
+        onSettings={() => setView(view === "settings" ? "presence" : "settings")}
       />
 
       <div className="shell">
@@ -272,12 +279,19 @@ export default function App() {
           onRename={renamePreset}
           onImport={importProfiles}
           onExport={exportProfiles}
-          onSetting={changeSetting}
           version={version}
         />
 
         <main className="content scroll-thin">
-          <div className="content-grid">
+          {view === "settings" ? (
+            <Settings
+              settings={state.settings}
+              onPatch={changeSetting}
+              onClose={() => setView("presence")}
+              version={version}
+            />
+          ) : (
+            <div className="content-grid">
             <div>
               <h2 className="section-title">{preset.name}</h2>
               <p className="section-sub">
@@ -309,6 +323,7 @@ export default function App() {
               />
             </div>
           </div>
+          )}
         </main>
       </div>
 
@@ -335,6 +350,7 @@ export default function App() {
       </AnimatePresence>
 
       <ToastHost toasts={toasts} onDismiss={(id) => setToasts((list) => list.filter((item) => item.id !== id))} />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

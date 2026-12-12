@@ -85,8 +85,11 @@ function createWindow() {
   }
 
   win.once("ready-to-show", () => {
-    applyTheme(store.get().settings.theme);
-    win.show();
+    const settings = store.get().settings;
+    applyTheme(settings.theme);
+    win.setAlwaysOnTop(Boolean(settings.alwaysOnTop));
+    const hidden = process.argv.includes("--hidden") || (settings.startMinimized && !process.env.DRPP_SHOT);
+    if (!hidden) win.show();
   });
 
   if (!app.isPackaged && process.env.DRPP_SHOT) {
@@ -142,6 +145,24 @@ function applyTheme(theme) {
 function sendStatus(status) {
   lastStatus = status;
   if (win && !win.isDestroyed()) win.webContents.send("rpc:status", status);
+}
+
+let updateTimer = null;
+
+function applyWindowSettings() {
+  const settings = store.get().settings;
+  if (win && !win.isDestroyed()) {
+    win.setAlwaysOnTop(Boolean(settings.alwaysOnTop));
+  }
+  if (rpc) rpc.autoReconnect = settings.autoReconnect !== false;
+}
+
+function restartUpdateTimer() {
+  if (updateTimer) clearInterval(updateTimer);
+  const seconds = Math.max(5, Math.min(120, Number(store.get().settings.updateInterval) || 15));
+  updateTimer = setInterval(() => {
+    if (store.get().settings.rpcEnabled) applyNow(false);
+  }, seconds * 1000);
 }
 
 function activePreset() {
@@ -219,8 +240,7 @@ function refreshTrayMenu() {
   tray.setContextMenu(menu);
 }
 
-function registerIpc() {
-  ipcMain.handle("app:bootstrap", () => ({
+function registerIpc() {  ipcMain.handle("app:bootstrap", () => ({
     state: store.get(),
     version: app.getVersion(),
     sessionStart,
@@ -232,6 +252,8 @@ function registerIpc() {
     store.set(next);
     store.save();
     refreshTrayMenu();
+    applyWindowSettings();
+    restartUpdateTimer();
     scheduleApply();
     return true;
   });
@@ -322,14 +344,24 @@ function registerIpc() {
       }
       if (!res.ok) return { ok: false, error: `Discord ответил HTTP ${res.status}` };
       const list = await res.json();
-      return {
-        ok: true,
-        assets: (Array.isArray(list) ? list : []).map((a) => ({
-          name: a.name,
-          type: a.type,
-          url: a.type === 1 ? `https://cdn.discordapp.com/app-assets/${appId}/${a.id}.png` : "",
-        })),
-      };
+      const assets = (Array.isArray(list) ? list : []).map((a) => ({
+        name: a.name,
+        type: a.type,
+        url: a.type === 1 ? `https://cdn.discordapp.com/app-assets/${appId}/${a.id}.png` : "",
+      }));
+      let ownerId = "";
+      try {
+        const me = await fetch("https://discord.com/api/v10/users/@me", {
+          headers: { Authorization: `Bot ${raw}`, "User-Agent": "DRPP/1.0" },
+        });
+        if (me.ok) {
+          const user = await me.json();
+          ownerId = String(user.id || "");
+        }
+      } catch {
+        /* optional hint only */
+      }
+      return { ok: true, assets, ownerId };
     } catch (error) {
       return { ok: false, error: String(error.message || error) };
     }
@@ -392,6 +424,7 @@ app.whenReady().then(() => {
   });
   rpc.on("error", (error) => sendStatus({ state: "error", message: error.message }));
   vars.user = "";
+  rpc.autoReconnect = store.get().settings.autoReconnect !== false;
 
   applyTheme(store.get().settings.theme);
   registerIpc();
@@ -402,9 +435,7 @@ app.whenReady().then(() => {
     setTimeout(() => applyNow(true), 1200);
   }
 
-  setInterval(() => {
-    if (store.get().settings.rpcEnabled) applyNow(false);
-  }, 15000);
+  restartUpdateTimer();
 
   app.on("activate", () => showWindow());
 });

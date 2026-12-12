@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { AppState, Preset } from "../lib/types";
 import { Icon } from "./Icons";
 
@@ -17,7 +17,6 @@ export function Sidebar({
   onRename,
   onImport,
   onExport,
-  onSetting,
   version,
 }: {
   state: AppState;
@@ -28,7 +27,6 @@ export function Sidebar({
   onRename: (id: string, name: string) => void;
   onImport: () => void;
   onExport: () => void;
-  onSetting: (patch: Partial<AppState["settings"]>) => void;
   version: string;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -154,22 +152,6 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-foot">
-        <div className="toggle-row">
-          <button
-            className={`toggle ${state.settings.autostart ? "on" : ""}`}
-            onClick={() => onSetting({ autostart: !state.settings.autostart })}
-            aria-label="Автозапуск"
-          >
-            <span className="toggle-knob" />
-          </button>
-          <div>
-            <div className="t-label">С Windows</div>
-            <div className="t-sub">автозапуск в трее</div>
-          </div>
-        </div>
-
-        <AnimatePresence>{null}</AnimatePresence>
-
         <div style={{ display: "flex", gap: 6 }}>
           <button className="btn" style={{ flex: 1 }} onClick={onImport} title="Импорт JSON">
             <Icon name="upload" size={13} /> Импорт

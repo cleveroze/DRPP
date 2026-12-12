@@ -1,7 +1,7 @@
 {
   "name": "drpp",
   "productName": "DRPP",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Discord Presence Pro - a minimalist editor for your Discord Rich Presence",
   "author": {

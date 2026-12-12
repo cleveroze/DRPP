@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import type { RpcStatus, Theme } from "../lib/types";
+import type { RpcStatus } from "../lib/types";
 import { Icon } from "./Icons";
 
 const statusText: Record<RpcStatus["state"], string> = {
@@ -11,17 +11,15 @@ const statusText: Record<RpcStatus["state"], string> = {
 };
 
 export function TitleBar({
-  theme,
-  onTheme,
   status,
   onMinimize,
   onClose,
+  onSettings,
 }: {
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
   status: RpcStatus;
   onMinimize: () => void;
   onClose: () => void;
+  onSettings: () => void;
 }) {
   const label = status.state === "error" && status.message ? status.message : statusText[status.state];
 
@@ -49,27 +47,9 @@ export function TitleBar({
 
       <div style={{ flex: 1 }} />
 
-      <div className="theme-switch no-drag" title="Тема интерфейса">
-        <button
-          className={`theme-dot obsidian ${theme === "obsidian" ? "active" : ""}`}
-          onClick={() => onTheme("obsidian")}
-          aria-label="Dark Obsidian"
-          title="Dark Obsidian"
-        />
-        <button
-          className={`theme-dot blush ${theme === "blush" ? "active" : ""}`}
-          onClick={() => onTheme("blush")}
-          aria-label="Soft Pink-White"
-          title="Soft Pink-White"
-        />
-        <button
-          className={`theme-dot glass ${theme === "glass" ? "active" : ""}`}
-          onClick={() => onTheme("glass")}
-          aria-label="Glass"
-          title="Glass"
-        />
-      </div>
-
+      <button className="win-btn no-drag" onClick={onSettings} title="Настройки">
+        <Icon name="settings" size={16} />
+      </button>
       <button className="win-btn no-drag" onClick={onMinimize} title="Свернуть в трей">
         <Icon name="minus" size={15} />
       </button>

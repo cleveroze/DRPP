@@ -21,6 +21,7 @@ class DiscordRPC extends EventEmitter {
     this.pending = new Map();
     this.lastActivity = null;
     this.nonce = 0;
+    this.autoReconnect = true;
   }
 
   start(clientId) {
@@ -61,7 +62,7 @@ class DiscordRPC extends EventEmitter {
   }
 
   scheduleRetry(ms = 4000) {
-    if (this.stopped || this.retryTimer) return;
+    if (this.stopped || this.retryTimer || !this.autoReconnect) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       this.tryConnect(0);
@@ -118,7 +119,7 @@ class DiscordRPC extends EventEmitter {
     this.buffer = Buffer.alloc(0);
     if (!this.stopped) {
       this.emit("status", { state: "waiting", message: "Discord закрыт или перезапускается" });
-      this.scheduleRetry(4000);
+      if (this.autoReconnect) this.scheduleRetry(4000);
     } else if (wasReady) {
       this.emit("status", { state: "off" });
     }

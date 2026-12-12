@@ -1,4 +1,6 @@
 export type Theme = "obsidian" | "blush" | "glass";
+export type UiStyle = "liquid" | "fluent" | "material";
+export type Density = "comfortable" | "compact";
 export type TimeMode = "since" | "elapsed" | "countdown" | "none";
 export type PresenceType = 0 | 2 | 3 | 5;
 
@@ -31,9 +33,17 @@ export interface Preset {
 
 export interface Settings {
   theme: Theme;
+  style: UiStyle;
+  accent: string;
+  density: Density;
+  reduceMotion: boolean;
   rpcEnabled: boolean;
   autostart: boolean;
   minimizeToTray: boolean;
+  startMinimized: boolean;
+  alwaysOnTop: boolean;
+  autoReconnect: boolean;
+  updateInterval: number;
   botToken: string;
   hasOnboarded: boolean;
 }
@@ -73,7 +83,7 @@ export interface DrppApi {
   setTheme(theme: Theme): Promise<boolean>;
   setAutostart(enabled: boolean): Promise<boolean>;
   sampleVars(): Promise<{ vars: Vars; sessionStart: number; status: RpcStatus }>;
-  listAssets(appId: string, token: string): Promise<{ ok: boolean; assets?: AssetItem[]; error?: string }>;
+  listAssets(appId: string, token: string): Promise<{ ok: boolean; assets?: AssetItem[]; error?: string; ownerId?: string }>;
   lookupApp(appId: string): Promise<{ ok: boolean; name?: string; description?: string; error?: string }>;
   exportJSON(payload: { name: string; json: string }): Promise<{ ok: boolean; path?: string; error?: string }>;
   importJSON(): Promise<{ ok: boolean; json?: string; path?: string; error?: string }>;
